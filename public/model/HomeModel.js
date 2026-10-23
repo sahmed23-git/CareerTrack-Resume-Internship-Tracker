@@ -7,7 +7,7 @@ export class HomeModel {
         this.applicationModel = new ApplicationModel();
     }
 
-    // Retrieve all applications from Firestore
+    // Retrieve applications from Firestore
     async getApplications() {
         return await this.applicationModel.getApplications();
     }
@@ -31,7 +31,6 @@ export class HomeModel {
             app => app.status === "Offer"
         ).length;
 
-        // Find upcoming deadlines
         const today = new Date().toISOString().split("T")[0];
 
         const upcomingDeadlines = applications.filter(
@@ -41,7 +40,6 @@ export class HomeModel {
                    app.status !== "Offer"
         );
 
-        // Sort by closest deadline
         upcomingDeadlines.sort(
             (a, b) => a.deadline.localeCompare(b.deadline)
         );
@@ -53,5 +51,10 @@ export class HomeModel {
             offers,
             upcomingDeadlines
         };
+    }
+
+    // Clear locally cached application data on logout
+    reset() {
+        this.applicationModel.applications = [];
     }
 }
