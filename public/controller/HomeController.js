@@ -1,4 +1,3 @@
-
 import { HomeModel } from "../model/HomeModel.js";
 
 export const glHomeModel = new HomeModel();
