@@ -17,7 +17,6 @@ export class ApplicationView extends AbstractView {
     async updateView() {
         const container = document.createElement("div");
 
-        // Load applications and resumes from Firestore
         const [applications, resumes] = await Promise.all([
             this.controller.getApplications(),
             this.resumeModel.getResumes()
@@ -50,7 +49,6 @@ export class ApplicationView extends AbstractView {
                                 <th>Actions</th>
                             </tr>
                         </thead>
-
                         <tbody id="applicationTableBody">
                             <tr>
                                 <td colspan="5" class="text-center">
@@ -61,126 +59,162 @@ export class ApplicationView extends AbstractView {
                     </table>
                 </div>
 
-                <!-- Add / Edit Form -->
-                <div id="applicationFormContainer"
-                     class="card p-4 mt-4 d-none">
+                <!-- Add / Edit Application Modal -->
+                <div class="modal fade"
+                     id="applicationFormModal"
+                     tabindex="-1"
+                     aria-labelledby="applicationFormTitle"
+                     aria-hidden="true">
 
-                    <h3 id="applicationFormTitle">
-                        Add New Application
-                    </h3>
+                    <div class="modal-dialog modal-lg
+                                modal-dialog-centered
+                                modal-dialog-scrollable">
 
-                    <form id="applicationForm">
+                        <div class="modal-content">
 
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Company
-                            </label>
-                            <input type="text" name="company"
-                                   class="form-control" required>
-                        </div>
+                            <div class="modal-header">
+                                <h5 class="modal-title"
+                                    id="applicationFormTitle">
+                                    Add New Application
+                                </h5>
 
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Position
-                            </label>
-                            <input type="text" name="position"
-                                   class="form-control" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Status
-                            </label>
-                            <select name="status" class="form-select">
-                                <option value="Saved">Saved</option>
-                                <option value="Applied">Applied</option>
-                                <option value="Interview">Interview</option>
-                                <option value="Offer">Offer</option>
-                                <option value="Rejected">Rejected</option>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Deadline
-                            </label>
-                            <input type="date" name="deadline"
-                                   class="form-control">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Job Posting URL
-                            </label>
-                            <input type="url" name="jobUrl"
-                                   class="form-control"
-                                   placeholder="https://company.com/careers">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Job Description
-                            </label>
-                            <textarea name="jobDescription"
-                                      class="form-control"
-                                      rows="5"
-                                      placeholder="Paste the job description here..."></textarea>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Application Date
-                            </label>
-                            <input type="date" name="applicationDate"
-                                   class="form-control">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Notes
-                            </label>
-                            <textarea name="notes"
-                                      class="form-control"
-                                      rows="3"
-                                      placeholder="Interview notes, reminders..."></textarea>
-                        </div>
-
-                        <!-- NEW: Linked Resume -->
-                        <div class="mb-3">
-                            <label class="form-label">
-                                Resume Used
-                            </label>
-
-                            <select name="resumeId"
-                                    id="resumeSelect"
-                                    class="form-select">
-                                <option value="">
-                                    No resume selected
-                                </option>
-                            </select>
-
-                            <div class="form-text">
-                                Choose a PDF uploaded through
-                                Resume Manager.
+                                <button type="button"
+                                        class="btn-close"
+                                        data-bs-dismiss="modal"
+                                        aria-label="Close">
+                                </button>
                             </div>
+
+                            <div class="modal-body p-4">
+
+                                <form id="applicationForm">
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Company
+                                        </label>
+                                        <input type="text"
+                                               name="company"
+                                               class="form-control"
+                                               required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Position
+                                        </label>
+                                        <input type="text"
+                                               name="position"
+                                               class="form-control"
+                                               required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Status
+                                        </label>
+                                        <select name="status"
+                                                class="form-select">
+                                            <option value="Saved">Saved</option>
+                                            <option value="Applied">Applied</option>
+                                            <option value="Interview">Interview</option>
+                                            <option value="Offer">Offer</option>
+                                            <option value="Rejected">Rejected</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Deadline
+                                        </label>
+                                        <input type="date"
+                                               name="deadline"
+                                               class="form-control">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Job Posting URL
+                                        </label>
+                                        <input type="url"
+                                               name="jobUrl"
+                                               class="form-control"
+                                               placeholder="https://company.com/careers">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Job Description
+                                        </label>
+                                        <textarea name="jobDescription"
+                                                  class="form-control"
+                                                  rows="5"
+                                                  placeholder="Paste the job description here..."></textarea>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Application Date
+                                        </label>
+                                        <input type="date"
+                                               name="applicationDate"
+                                               class="form-control">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Notes
+                                        </label>
+                                        <textarea name="notes"
+                                                  class="form-control"
+                                                  rows="3"
+                                                  placeholder="Interview notes, reminders..."></textarea>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label">
+                                            Resume Used
+                                        </label>
+
+                                        <select name="resumeId"
+                                                id="resumeSelect"
+                                                class="form-select">
+                                            <option value="">
+                                                No resume selected
+                                            </option>
+                                        </select>
+
+                                        <div class="form-text">
+                                            Choose a PDF uploaded through
+                                            Resume Manager.
+                                        </div>
+                                    </div>
+
+                                </form>
+
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button"
+                                        id="cancelApplicationButton"
+                                        class="btn btn-outline-secondary"
+                                        data-bs-dismiss="modal">
+                                    Cancel
+                                </button>
+
+                                <button type="submit"
+                                        form="applicationForm"
+                                        id="saveApplicationButton"
+                                        class="btn btn-primary">
+                                    Save Application
+                                </button>
+                            </div>
+
                         </div>
-
-                        <button type="submit"
-                                id="saveApplicationButton"
-                                class="btn btn-success">
-                            Save Application
-                        </button>
-
-                        <button type="button"
-                                id="cancelApplicationButton"
-                                class="btn btn-secondary">
-                            Cancel
-                        </button>
-
-                    </form>
+                    </div>
                 </div>
 
-                <!-- Details Modal -->
+                <!-- Application Details Modal -->
                 <div class="modal fade"
                      id="applicationDetailsModal"
                      tabindex="-1"
@@ -189,6 +223,7 @@ export class ApplicationView extends AbstractView {
 
                     <div class="modal-dialog modal-lg
                                 modal-dialog-scrollable">
+
                         <div class="modal-content">
 
                             <div class="modal-header">
@@ -223,7 +258,7 @@ export class ApplicationView extends AbstractView {
             </div>
         `;
 
-        // Populate the resume dropdown safely
+        // Populate resume dropdown
         const resumeSelect =
             container.querySelector("#resumeSelect");
 
@@ -231,18 +266,19 @@ export class ApplicationView extends AbstractView {
             const option = document.createElement("option");
             option.value = resume.id;
             option.textContent = resume.name || "Unnamed PDF";
-
             resumeSelect.appendChild(option);
         });
 
-        // Display existing applications
+        // Display applications in table
         const tableBody =
             container.querySelector("#applicationTableBody");
 
         if (applications.length > 0) {
+
             tableBody.replaceChildren();
 
             applications.forEach(app => {
+
                 const row = document.createElement("tr");
 
                 [
@@ -251,6 +287,7 @@ export class ApplicationView extends AbstractView {
                     app.status,
                     app.deadline || "N/A"
                 ].forEach(value => {
+
                     const cell = document.createElement("td");
                     cell.textContent = value ?? "";
                     row.appendChild(cell);
@@ -261,7 +298,7 @@ export class ApplicationView extends AbstractView {
 
                 actionsCell.className = "text-nowrap";
 
-                // Details Button
+                // Details button
                 const detailsButton =
                     document.createElement("button");
 
@@ -273,7 +310,7 @@ export class ApplicationView extends AbstractView {
                     this.showApplicationDetails(app);
                 };
 
-                // Edit Button
+                // Edit button
                 const editButton =
                     document.createElement("button");
 
@@ -282,41 +319,27 @@ export class ApplicationView extends AbstractView {
                     "btn btn-warning btn-sm me-2";
 
                 editButton.onclick = () => {
-                    const formContainer =
-                        container.querySelector(
-                            "#applicationFormContainer"
-                        );
 
                     const form =
-                        container.querySelector(
-                            "#applicationForm"
-                        );
+                        container.querySelector("#applicationForm");
 
-                    form.elements["company"].value =
-                        app.company || "";
+                    form.reset();
 
-                    form.elements["position"].value =
-                        app.position || "";
+                    for (const field of [
+                        "company",
+                        "position",
+                        "status",
+                        "deadline",
+                        "jobUrl",
+                        "jobDescription",
+                        "applicationDate",
+                        "notes"
+                    ]) {
+                        form.elements[field].value =
+                            app[field] ||
+                            (field === "status" ? "Saved" : "");
+                    }
 
-                    form.elements["status"].value =
-                        app.status || "Saved";
-
-                    form.elements["deadline"].value =
-                        app.deadline || "";
-
-                    form.elements["jobUrl"].value =
-                        app.jobUrl || "";
-
-                    form.elements["jobDescription"].value =
-                        app.jobDescription || "";
-
-                    form.elements["applicationDate"].value =
-                        app.applicationDate || "";
-
-                    form.elements["notes"].value =
-                        app.notes || "";
-
-                    // NEW: Load the previously selected resume
                     const linkedResume = resumes.find(
                         resume => resume.id === app.resumeId
                     );
@@ -324,7 +347,6 @@ export class ApplicationView extends AbstractView {
                     form.elements["resumeId"].value =
                         linkedResume ? linkedResume.id : "";
 
-                    // Store application document ID
                     form.dataset.editId = app.id;
 
                     container.querySelector(
@@ -335,15 +357,11 @@ export class ApplicationView extends AbstractView {
                         "#saveApplicationButton"
                     ).textContent = "Update Application";
 
-                    formContainer.classList.remove("d-none");
-
-                    formContainer.scrollIntoView({
-                        behavior: "smooth",
-                        block: "start"
-                    });
+                    // Open popup instead of scrolling down
+                    this.showFormModal(container);
                 };
 
-                // Delete Button
+                // Delete button
                 const deleteButton =
                     document.createElement("button");
 
@@ -352,6 +370,7 @@ export class ApplicationView extends AbstractView {
                     "btn btn-danger btn-sm";
 
                 deleteButton.onclick = async () => {
+
                     const confirmed = confirm(
                         `Are you sure you want to delete the application for ${app.company}?`
                     );
@@ -365,6 +384,7 @@ export class ApplicationView extends AbstractView {
                             app.id
                         );
                     } catch (error) {
+
                         console.error(
                             "Failed to delete application:",
                             error
@@ -387,8 +407,9 @@ export class ApplicationView extends AbstractView {
         return container;
     }
 
-    // Show all application information
+    // Display all application information
     showApplicationDetails(app) {
+
         const title = document.getElementById(
             "applicationDetailsTitle"
         );
@@ -406,8 +427,8 @@ export class ApplicationView extends AbstractView {
 
         body.replaceChildren();
 
-        // Reusable safe text display
         const addDetail = (label, value) => {
+
             const section = document.createElement("div");
             section.className = "mb-3";
 
@@ -416,7 +437,6 @@ export class ApplicationView extends AbstractView {
 
             const content = document.createElement("div");
             content.className = "mt-1";
-
             content.style.whiteSpace = "pre-wrap";
             content.style.overflowWrap = "anywhere";
             content.textContent = value || "N/A";
@@ -432,7 +452,7 @@ export class ApplicationView extends AbstractView {
         addDetail("Deadline", app.deadline);
         addDetail("Application Date", app.applicationDate);
 
-        // Job URL
+        // Job Posting URL
         const urlSection = document.createElement("div");
         urlSection.className = "mb-3";
 
@@ -443,7 +463,9 @@ export class ApplicationView extends AbstractView {
         urlContent.className = "mt-1";
 
         if (app.jobUrl) {
+
             try {
+
                 const url = new URL(app.jobUrl);
 
                 if (
@@ -459,12 +481,15 @@ export class ApplicationView extends AbstractView {
                     link.style.overflowWrap = "anywhere";
 
                     urlContent.appendChild(link);
+
                 } else {
                     urlContent.textContent = "Invalid URL";
                 }
+
             } catch {
                 urlContent.textContent = "Invalid URL";
             }
+
         } else {
             urlContent.textContent = "N/A";
         }
@@ -476,12 +501,13 @@ export class ApplicationView extends AbstractView {
         addDetail("Job Description", app.jobDescription);
         addDetail("Notes", app.notes);
 
-        // NEW: Display linked resume
+        // Display linked resume
         const linkedResume = (this.resumes || []).find(
             resume => resume.id === app.resumeId
         );
 
         if (linkedResume) {
+
             const section = document.createElement("div");
             section.className = "mb-3";
 
@@ -497,34 +523,42 @@ export class ApplicationView extends AbstractView {
             section.appendChild(heading);
             section.appendChild(content);
 
-            // Add View PDF link if available
             if (linkedResume.fileURL) {
+
                 try {
+
                     const url = new URL(linkedResume.fileURL);
 
                     if (url.protocol === "https:") {
+
                         const link = document.createElement("a");
 
                         link.href = url.href;
                         link.target = "_blank";
                         link.rel = "noopener noreferrer";
                         link.textContent = "View Linked Resume";
-                        link.className = "btn btn-outline-primary btn-sm mt-2";
+                        link.className =
+                            "btn btn-outline-primary btn-sm mt-2";
 
                         section.appendChild(link);
                     }
+
                 } catch {
-                    // Invalid link: show filename only
+                    // Invalid link: display filename only
                 }
             }
 
             body.appendChild(section);
+
         } else if (app.resumeId) {
+
             addDetail(
                 "Resume Used",
                 "Previously linked resume is no longer available."
             );
+
         } else {
+
             addDetail("Resume Used", "No resume selected");
         }
 
@@ -543,58 +577,79 @@ export class ApplicationView extends AbstractView {
         modal.show();
     }
 
+    // Open Add / Edit popup
+    showFormModal(container = document) {
+
+        const modalElement =
+            container.querySelector("#applicationFormModal");
+
+        if (
+            typeof bootstrap === "undefined" ||
+            !bootstrap.Modal
+        ) {
+            alert("Bootstrap Modal JavaScript is not loaded.");
+            return;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(
+            modalElement
+        ).show();
+    }
+
     attachEvents() {
-        const addButton = document.getElementById(
-            "addApplicationButton"
-        );
 
-        const cancelButton = document.getElementById(
-            "cancelApplicationButton"
-        );
+        const addButton =
+            document.getElementById("addApplicationButton");
 
-        const formContainer = document.getElementById(
-            "applicationFormContainer"
-        );
+        const applicationForm =
+            document.getElementById("applicationForm");
 
-        const applicationForm = document.getElementById(
-            "applicationForm"
-        );
+        const formTitle =
+            document.getElementById("applicationFormTitle");
 
-        const formTitle = document.getElementById(
-            "applicationFormTitle"
-        );
+        const saveButton =
+            document.getElementById("saveApplicationButton");
 
-        const saveButton = document.getElementById(
-            "saveApplicationButton"
-        );
+        const modalElement =
+            document.getElementById("applicationFormModal");
 
-        // Add Application
+        // Add Application button
         addButton.onclick = () => {
+
             applicationForm.reset();
             delete applicationForm.dataset.editId;
 
             formTitle.textContent = "Add New Application";
             saveButton.textContent = "Save Application";
 
-            formContainer.classList.remove("d-none");
+            this.showFormModal();
         };
 
-        // Cancel
-        cancelButton.onclick = () => {
-            applicationForm.reset();
-            delete applicationForm.dataset.editId;
+        // Reset after closing popup
+        modalElement.addEventListener(
+            "hidden.bs.modal",
+            () => {
+                if (!saveButton.disabled) {
+                    applicationForm.reset();
+                    delete applicationForm.dataset.editId;
+                }
+            }
+        );
 
-            formTitle.textContent = "Add New Application";
-            saveButton.textContent = "Save Application";
+        // Add or update application
+        applicationForm.onsubmit = async (event) => {
 
-            formContainer.classList.add("d-none");
-        };
+            event.preventDefault();
 
-        // Add or update an application
-        applicationForm.onsubmit = async (e) => {
-            e.preventDefault();
+            if (
+                saveButton.disabled ||
+                !applicationForm.reportValidity()
+            ) {
+                return;
+            }
 
             const application = {
+
                 company:
                     applicationForm.elements["company"].value.trim(),
 
@@ -619,7 +674,6 @@ export class ApplicationView extends AbstractView {
                 notes:
                     applicationForm.elements["notes"].value.trim(),
 
-                // NEW: Reference to uploaded resume
                 resumeId:
                     applicationForm.elements["resumeId"].value
             };
@@ -628,26 +682,74 @@ export class ApplicationView extends AbstractView {
 
             saveButton.disabled = true;
 
+            saveButton.textContent =
+                editId ? "Updating..." : "Saving...";
+
             try {
+
+                // Close popup before controller refreshes the page
+                const modal =
+                    bootstrap.Modal.getOrCreateInstance(
+                        modalElement
+                    );
+
+                if (modalElement.classList.contains("show")) {
+
+                    const hidden = new Promise(resolve => {
+
+                        modalElement.addEventListener(
+                            "hidden.bs.modal",
+                            resolve,
+                            { once: true }
+                        );
+                    });
+
+                    modal.hide();
+                    await hidden;
+                }
+
                 if (editId) {
+
                     await this.controller.onUpdateApplication(
                         editId,
                         application
                     );
+
                 } else {
+
                     await this.controller.onSubmitApplicationForm(
                         application
                     );
                 }
+
             } catch (error) {
+
                 console.error(
                     "Failed to save application:",
                     error
                 );
 
-                alert("Could not save the application.");
+                alert(
+                    "Could not save the application. Please try again."
+                );
+
+                if (modalElement.isConnected) {
+
+                    bootstrap.Modal.getOrCreateInstance(
+                        modalElement
+                    ).show();
+                }
+
             } finally {
-                saveButton.disabled = false;
+
+                if (saveButton.isConnected) {
+
+                    saveButton.disabled = false;
+
+                    saveButton.textContent = editId
+                        ? "Update Application"
+                        : "Save Application";
+                }
             }
         };
     }
