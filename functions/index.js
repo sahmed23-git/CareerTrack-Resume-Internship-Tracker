@@ -1,3 +1,4 @@
+
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 
 const { defineSecret } = require("firebase-functions/params");
@@ -5,14 +6,170 @@ const { defineSecret } = require("firebase-functions/params");
 // Private Gemini API key
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
+// Gemini configuration
+const GEMINI_MODEL = "gemini-3-flash-preview";
+const MAX_ATTEMPTS = 3;
+const REQUEST_TIMEOUT = 45000;
+
+// Temporary errors that can be retried
+const RETRYABLE_STATUS = [500, 502, 503, 504];
+
+// Delay helper
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Send Gemini request with automatic retry handling
+async function requestGemini(prompt, apiKey) {
+  const endpoint =
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+    `${GEMINI_MODEL}:generateContent`;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    console.log(
+      `Gemini request: ${GEMINI_MODEL}, ` +
+        `attempt ${attempt}/${MAX_ATTEMPTS}`,
+    );
+
+    let response;
+    let result;
+
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: prompt }],
+            },
+          ],
+
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2,
+          },
+        }),
+      });
+
+      result = await response.json();
+
+    } catch (error) {
+      console.error("Gemini connection error:", {
+        attempt,
+        name: error.name,
+      });
+
+      if (attempt < MAX_ATTEMPTS) {
+        const delay =
+          2000 * Math.pow(2, attempt - 1) +
+          Math.floor(Math.random() * 500);
+
+        console.log(`Retrying in ${delay}ms`);
+
+        await sleep(delay);
+        continue;
+      }
+
+      throw new HttpsError(
+        "unavailable",
+        "Unable to connect to Gemini. Please try again.",
+      );
+    }
+
+    // Successful Gemini response
+    if (response.ok) {
+      console.log("Gemini request completed successfully.");
+
+      return result;
+    }
+
+    console.error("Gemini API error:", {
+      model: GEMINI_MODEL,
+      attempt,
+      status: response.status,
+      errorCode: result?.error?.status,
+    });
+
+    // API quota or rate limit exceeded
+    if (response.status === 429) {
+      throw new HttpsError(
+        "resource-exhausted",
+        "Gemini API rate limit or quota exceeded. Please try again later.",
+      );
+    }
+
+    // Invalid API key or insufficient permissions
+    if (
+      response.status === 401 ||
+      response.status === 403
+    ) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Gemini API authentication or permissions failed.",
+      );
+    }
+
+    // Model unavailable or incorrect model name
+    if (response.status === 404) {
+      throw new HttpsError(
+        "failed-precondition",
+        "The configured Gemini model is unavailable.",
+      );
+    }
+
+    // Retry temporary server errors
+    if (RETRYABLE_STATUS.includes(response.status)) {
+      if (attempt < MAX_ATTEMPTS) {
+        const delay =
+          2000 * Math.pow(2, attempt - 1) +
+          Math.floor(Math.random() * 500);
+
+        console.log(
+          `Gemini temporarily unavailable. Retrying in ${delay}ms`,
+        );
+
+        await sleep(delay);
+        continue;
+      }
+
+      throw new HttpsError(
+        "unavailable",
+        "Gemini is temporarily unavailable after three attempts. Please try again later.",
+      );
+    }
+
+    // Do not retry permanent request errors
+    throw new HttpsError(
+      "internal",
+      `Gemini could not complete the analysis. HTTP ${response.status}.`,
+    );
+  }
+
+  throw new HttpsError(
+    "unavailable",
+    "Gemini is currently unavailable.",
+  );
+}
+
 // Callable function for analyzing resumes
 exports.analyzeResume = onCall(
   {
     region: "us-central1",
     secrets: [geminiApiKey],
     maxInstances: 2,
+    timeoutSeconds: 180,
   },
+
   async (request) => {
+
     // Require Firebase Authentication
     if (!request.auth) {
       throw new HttpsError(
@@ -21,7 +178,8 @@ exports.analyzeResume = onCall(
       );
     }
 
-    const { resumeText, jobDescription } = request.data || {};
+    const { resumeText, jobDescription } =
+      request.data || {};
 
     // Validate input
     if (
@@ -37,7 +195,10 @@ exports.analyzeResume = onCall(
     }
 
     // Limit request sizes
-    if (resumeText.length > 50000 || jobDescription.length > 30000) {
+    if (
+      resumeText.length > 50000 ||
+      jobDescription.length > 30000
+    ) {
       throw new HttpsError(
         "invalid-argument",
         "Resume or job description is too long.",
@@ -83,6 +244,18 @@ Requirements:
 4. suggestions: Specific, actionable resume improvements.
 5. overallFeedback: A short explanation of the assessment.
 
+Use consistent evaluation criteria when assessing resumes.
+
+Evaluate:
+- Relevant technical skills
+- Relevant professional experience
+- Required qualifications
+- Education and certifications
+- Alignment with job responsibilities
+
+Do not penalize formatting when the extracted PDF text
+contains sufficient information.
+
 The match score is only an AI estimate, not an actual
 employer ATS score.
 
@@ -94,75 +267,79 @@ ${jobDescription}
 `;
 
     try {
-      const response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
-        {
-          method: "POST",
 
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
+      // Request analysis with automatic retries
+      const result = await requestGemini(prompt, apiKey);
 
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: prompt }],
-              },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.2,
-            },
-          }),
-        },
-      );
+      // Extract generated response
+      const responseText =
+        result.candidates?.[0]?.content?.parts
+          ?.filter((part) => !part.thought)
+          .map((part) => part.text || "")
+          .join("");
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-
-        console.error("Gemini API error:", {
-          status: response.status,
-          errorCode: errorData?.error?.status,
-          message: errorData?.error?.message,
-        });
-
+      if (!responseText) {
         throw new HttpsError(
-          "unavailable",
-          "Gemini could not complete the analysis.",
+          "internal",
+          "Gemini returned an empty response.",
         );
       }
 
-      const result = await response.json();
+      // Parse generated JSON
+      let analysis;
 
-      const responseText = result.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || "")
-        .join("");
-
-      if (!responseText) {
-        throw new HttpsError("internal", "Gemini returned an empty response.");
+      try {
+        analysis = JSON.parse(responseText);
+      } catch {
+        throw new HttpsError(
+          "internal",
+          "Gemini returned an invalid JSON response.",
+        );
       }
 
-      const analysis = JSON.parse(responseText);
+      if (!analysis || typeof analysis !== "object") {
+        throw new HttpsError(
+          "internal",
+          "Invalid Gemini analysis response.",
+        );
+      }
 
-      // Validate Gemini's generated response
+      // Validate match score
       const validScore =
         typeof analysis.matchScore === "number" &&
         Number.isFinite(analysis.matchScore) &&
         analysis.matchScore >= 0 &&
         analysis.matchScore <= 100;
 
-      const validArrays =
-        Array.isArray(analysis.matchingSkills) &&
-        Array.isArray(analysis.missingSkills) &&
-        Array.isArray(analysis.suggestions);
+      // Validate generated arrays
+      const validArrays = [
+        analysis.matchingSkills,
+        analysis.missingSkills,
+        analysis.suggestions,
+      ].every(
+        (items) =>
+          Array.isArray(items) &&
+          items.every((item) => typeof item === "string"),
+      );
 
-      const validFeedback = typeof analysis.overallFeedback === "string";
+      // Validate feedback
+      const validFeedback =
+        typeof analysis.overallFeedback === "string";
 
-      if (!validScore || !validArrays || !validFeedback) {
-        throw new Error("Invalid Gemini response format.");
+      if (
+        !validScore ||
+        !validArrays ||
+        !validFeedback
+      ) {
+        throw new HttpsError(
+          "internal",
+          "Invalid Gemini response format.",
+        );
       }
 
+      console.log("Resume analysis completed successfully.");
+
+      // Preserve existing response structure
       return {
         matchScore: analysis.matchScore,
         matchingSkills: analysis.matchingSkills,
@@ -170,8 +347,13 @@ ${jobDescription}
         suggestions: analysis.suggestions,
         overallFeedback: analysis.overallFeedback,
       };
+
     } catch (error) {
-      console.error("Resume analysis failed:", error.message);
+
+      console.error("Resume analysis failed:", {
+        message: error.message,
+        code: error.code,
+      });
 
       if (error instanceof HttpsError) {
         throw error;
