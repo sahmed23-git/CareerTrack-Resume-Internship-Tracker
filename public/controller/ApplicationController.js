@@ -1,5 +1,6 @@
 
 import { ApplicationModel } from "../model/ApplicationModel.js";
+import { ResumeModel } from "../model/ResumeModel.js";
 
 export const glApplicationModel = new ApplicationModel();
 
@@ -10,10 +11,22 @@ export class ApplicationController {
 
     constructor() {
         this.model = glApplicationModel;
+        this.resumeModel = new ResumeModel();
     }
 
     setView(view) {
         this.view = view;
+    }
+
+    // Retrieve uploaded resumes
+    async getResumes() {
+        try {
+            return await this.resumeModel.getResumes();
+
+        } catch (error) {
+            console.error("Error retrieving resumes:", error);
+            throw error;
+        }
     }
 
     // Save a new application to Firestore
@@ -21,7 +34,6 @@ export class ApplicationController {
         try {
             await this.model.addApplication(application);
 
-            // Refresh the view after saving
             await this.view.render();
 
         } catch (error) {
@@ -41,13 +53,11 @@ export class ApplicationController {
         }
     }
 
-    
+    // Delete an application
     async onDeleteApplication(applicationId) {
         try {
-            // Delete the application from Firestore
             await this.model.deleteApplication(applicationId);
 
-            // Refresh the table after deletion
             await this.view.render();
 
         } catch (error) {
@@ -56,13 +66,14 @@ export class ApplicationController {
         }
     }
 
-    
+    // Update an existing application
     async onUpdateApplication(applicationId, updatedData) {
         try {
-            // Update the application in Firestore
-            await this.model.updateApplication(applicationId, updatedData);
+            await this.model.updateApplication(
+                applicationId,
+                updatedData
+            );
 
-            // Refresh the View after updating
             await this.view.render();
 
             return true;
@@ -70,9 +81,8 @@ export class ApplicationController {
         } catch (error) {
             console.error("Error updating application:", error);
             alert("Failed to update application: " + error.message);
+
             return false;
         }
     }
-
-
 }

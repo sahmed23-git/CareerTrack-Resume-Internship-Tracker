@@ -40,7 +40,10 @@ export class GeminiModel {
 
         const analyzeResumeFunction = httpsCallable(
             functions,
-            "analyzeResume"
+            "analyzeResume",
+            {
+                timeout: 180000
+            }
         );
 
         const result = await analyzeResumeFunction({

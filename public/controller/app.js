@@ -23,7 +23,6 @@ import { ApplicationController } from './ApplicationController.js';
 import { ResumeView } from '../view/ResumeView.js';
 import { ResumeController } from './ResumeController.js';
 
-// NEW: AI Resume Analyzer imports
 import { AnalyzerView } from '../view/AnalyzerView.js';
 import { AnalyzerController } from './AnalyzerController.js';
 
@@ -48,14 +47,11 @@ const routes = [
         view: ResumeView,
         controller: ResumeController
     },
-
-    // NEW: Analyzer route
     {
         path: '/analyzer',
         view: AnalyzerView,
         controller: AnalyzerController
     },
-
     {
         path: '/profile',
         view: ProfileView,

@@ -1,4 +1,3 @@
-
 import { AbstractView } from "./AbstractView.js";
 
 export class AnalyzerView extends AbstractView {
@@ -22,6 +21,8 @@ export class AnalyzerView extends AbstractView {
 
     async onMount() {
         this.isActive = true;
+        this.isAnalyzing = false;
+        this.isExtracting = false;
     }
 
     async updateView() {
@@ -55,7 +56,18 @@ export class AnalyzerView extends AbstractView {
                 <div class="card shadow-sm mb-4">
                     <div class="card-body p-4">
 
-                        <h5 class="mb-4">Analyze Your Resume</h5>
+                        <h5 class="mb-3">Analyze Your Resume</h5>
+                        <div class="btn-group mb-4" role="group" aria-label="Analysis mode">
+                            <button type="button" id="singleMode" class="btn btn-primary" aria-pressed="true">Single Analysis</button>
+                            <button type="button" id="compareMode" class="btn btn-outline-primary" aria-pressed="false">Compare Resumes</button>
+                        </div>
+                        <div id="comparisonSelection" class="d-none mb-4">
+                            <h6>Select two or three resumes</h6>
+                            <div id="comparisonResumeList"></div>
+                            <p id="comparisonCount" class="small text-muted mt-2" role="status"></p>
+                            <p class="small text-muted">Each selected resume will be analyzed against the same job description. Each analysis uses a separate Gemini request.</p>
+                        </div>
+                        <div id="singleResumeSelection">
 
                         <div class="mb-3">
                             <label for="analyzerResume"
@@ -90,17 +102,11 @@ export class AnalyzerView extends AbstractView {
 
                                 <h6>Extracted Resume Text</h6>
 
-                                <pre id="resumePreviewText"
-                                     class="mb-0"
-                                     style="
-                                         white-space: pre-wrap;
-                                         overflow-wrap: anywhere;
-                                         max-height: 300px;
-                                         overflow-y: auto;
-                                     "></pre>
+                                <textarea id="resumePreviewText" class="form-control" rows="10" readonly aria-label="Extracted resume text"></textarea>
                             </div>
                         </div>
 
+                        </div>
                         <div class="mb-3">
                             <label for="analyzerApplication"
                                    class="form-label">
@@ -134,6 +140,7 @@ export class AnalyzerView extends AbstractView {
                             Analyze Resume
                         </button>
 
+                        <button id="compareResumeButton" type="button" class="btn btn-primary d-none" disabled>Compare Resumes</button>
                         <div id="analysisStatus"
                              class="small mt-3"
                              role="status"
@@ -177,26 +184,12 @@ export class AnalyzerView extends AbstractView {
             </div>
 
             <!-- AI RESULTS POPUP -->
-            <dialog id="analysisResultsModal"
-                    aria-labelledby="resultsModalTitle"
-                    style="
-                        width: min(900px, 94vw);
-                        max-width: 94vw;
-                        max-height: 90vh;
-                        padding: 0;
-                        border: none;
-                        border-radius: 16px;
-                        box-shadow: 0 20px 65px rgba(0,0,0,0.25);
-                        overflow: hidden;
-                    ">
-
-                <div class="d-flex flex-column"
-                     style="max-height: 90vh;">
+            <div class="modal" id="analysisResultsModal" tabindex="-1" aria-labelledby="resultsModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
 
                     <!-- Popup Header -->
-                    <div class="d-flex justify-content-between
-                                align-items-start gap-3
-                                border-bottom p-4">
+                    <div class="modal-header align-items-start gap-3">
 
                         <div>
                             <h4 id="resultsModalTitle" class="mb-1">
@@ -215,7 +208,7 @@ export class AnalyzerView extends AbstractView {
                     </div>
 
                     <!-- Scrollable Popup Content -->
-                    <div class="p-4 overflow-auto">
+                    <div class="modal-body p-4">
 
                         <div class="alert alert-secondary small mb-4">
                             This analysis is generated by AI.
@@ -233,18 +226,7 @@ export class AnalyzerView extends AbstractView {
                             <h1 id="matchScoreText"
                                 class="display-4 fw-bold mb-3"></h1>
 
-                            <div class="progress"
-                                 style="height: 14px;">
-
-                                <div id="matchScoreBar"
-                                     class="progress-bar bg-success"
-                                     role="progressbar"
-                                     style="width: 0%;"
-                                     aria-valuemin="0"
-                                     aria-valuemax="100"
-                                     aria-valuenow="0">
-                                </div>
-                            </div>
+                            <progress id="matchScoreBar" class="w-100" max="100" value="0" aria-label="Estimated resume match"></progress>
                         </div>
 
                         <!-- Matching and Missing Skills -->
@@ -316,9 +298,7 @@ export class AnalyzerView extends AbstractView {
 
                             <div class="card-body">
                                 <p id="overallFeedback"
-                                   class="mb-0"
-                                   style="white-space: pre-wrap;
-                                          overflow-wrap: anywhere;">
+                                   class="mb-0 text-break">
                                 </p>
                             </div>
                         </div>
@@ -331,8 +311,7 @@ export class AnalyzerView extends AbstractView {
                     </div>
 
                     <!-- Popup Footer -->
-                    <div class="border-top p-3
-                                d-flex justify-content-end">
+                    <div class="modal-footer">
 
                         <button id="closeResultsButton"
                                 type="button"
@@ -342,18 +321,29 @@ export class AnalyzerView extends AbstractView {
                     </div>
 
                 </div>
-            </dialog>
+                </div>
+            </div>
+            <div class="modal" id="comparisonResultsModal" tabindex="-1" aria-labelledby="comparisonTitle" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <div><h5 class="modal-title" id="comparisonTitle">Resume Comparison Results</h5>
+                            <p id="comparisonSubtitle" class="small text-muted mb-0"></p></div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="alert alert-secondary small">Scores are AI-generated estimates from separate requests, not official ATS scores. Rankings include successful analyses only.</p>
+                            <div id="comparisonSummary" class="mb-3"></div>
+                            <div id="comparisonResults" class="row g-3"></div>
+                            <div id="comparisonErrors" class="mt-3"></div>
+                            <p id="comparisonSaveStatus" class="small mt-3" role="status"></p>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close Results</button></div>
+                    </div>
+                </div>
+            </div>
         `;
 
-        // Style dialog backdrop
-        const style = document.createElement("style");
-        style.textContent = `
-            #analysisResultsModal::backdrop {
-                background: rgba(12, 20, 35, 0.68);
-                backdrop-filter: blur(3px);
-            }
-        `;
-        container.appendChild(style);
 
         // Populate uploaded resumes
         const resumeSelect =
@@ -366,6 +356,24 @@ export class AnalyzerView extends AbstractView {
                 resume.name || "Unnamed Resume";
 
             resumeSelect.appendChild(option);
+        });
+
+        // Populate comparison checkboxes safely.
+        const comparisonList = container.querySelector("#comparisonResumeList");
+        resumes.forEach((resume, index) => {
+            const row = document.createElement("div");
+            row.className = "form-check mb-2";
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.className = "form-check-input comparison-resume";
+            input.id = `compare-resume-${index}`;
+            input.value = resume.id;
+            const label = document.createElement("label");
+            label.className = "form-check-label text-break";
+            label.htmlFor = input.id;
+            label.textContent = resume.name || "Unnamed Resume";
+            row.append(input, label);
+            comparisonList.appendChild(row);
         });
 
         // Populate saved applications
@@ -430,9 +438,7 @@ export class AnalyzerView extends AbstractView {
 
         // Close popup buttons
         const closeModal = () => {
-            if (modal.open) {
-                modal.close();
-            }
+            bootstrap.Modal.getOrCreateInstance(modal).hide();
         };
 
         document.getElementById(
@@ -442,6 +448,116 @@ export class AnalyzerView extends AbstractView {
         document.getElementById(
             "closeResultsIcon"
         ).onclick = closeModal;
+
+        const singleMode = document.getElementById("singleMode");
+        const compareMode = document.getElementById("compareMode");
+        const compareButton = document.getElementById("compareResumeButton");
+        const checks = Array.from(document.querySelectorAll(".comparison-resume"));
+        let mode = "single";
+        const selectedIds = () => checks.filter(c => c.checked).map(c => c.value);
+        const updateComparison = () => {
+            const count = selectedIds().length;
+            const busy = this.isAnalyzing || this.isExtracting;
+            checks.forEach(c => { c.disabled = busy || (!c.checked && count >= 3); });
+            singleMode.disabled = busy;
+            compareMode.disabled = busy;
+            compareButton.disabled = busy || count < 2 || count > 3 || !jobDescription.value.trim();
+            document.getElementById("comparisonCount").textContent = `${count} selected (2–3 required)`;
+        };
+        const setMode = next => {
+            if (this.isAnalyzing || this.isExtracting) return;
+            mode = next;
+            const comparing = mode === "compare";
+            document.getElementById("singleResumeSelection").classList.toggle("d-none", comparing);
+            document.getElementById("comparisonSelection").classList.toggle("d-none", !comparing);
+            analyzeButton.classList.toggle("d-none", comparing);
+            compareButton.classList.toggle("d-none", !comparing);
+            singleMode.className = comparing ? "btn btn-outline-primary" : "btn btn-primary";
+            compareMode.className = comparing ? "btn btn-primary" : "btn btn-outline-primary";
+            singleMode.setAttribute("aria-pressed", String(!comparing));
+            compareMode.setAttribute("aria-pressed", String(comparing));
+            analysisStatus.textContent = "";
+            updateAnalyzeButton();
+        };
+        singleMode.onclick = () => setMode("single");
+        compareMode.onclick = () => setMode("compare");
+        checks.forEach(c => c.onchange = updateComparison);
+
+        compareButton.onclick = async () => {
+            const ids = selectedIds();
+            const description = jobDescription.value.trim();
+            if (this.isAnalyzing || this.isExtracting || ids.length < 2 || ids.length > 3 || !description) return;
+            const applicationId = applicationSelect.value;
+            const application = this.applications.find(a => a.id === applicationId);
+            const title = application ? `${application.company} - ${application.position}` : "Custom Job Description";
+            const version = ++this.requestVersion;
+            const active = () => this.isActive && version === this.requestVersion && compareButton.isConnected;
+            this.isAnalyzing = true;
+            applicationSelect.disabled = true;
+            jobDescription.disabled = true;
+            compareButton.textContent = "Comparing...";
+            analysisStatus.className = "small mt-3 text-muted";
+            updateAnalyzeButton();
+            try {
+                const comparison = await this.controller.compareResumes(ids, description, progress => {
+                    if (active()) analysisStatus.textContent = `${progress.current}/${progress.total}: ${progress.stage === "extracting" ? "Extracting" : "Analyzing"} ${progress.resumeName}...`;
+                });
+                if (!active()) return;
+                this.displayComparisonResults(comparison, title);
+                let saved = 0;
+                let saveErrors = 0;
+                const saveStatus = document.getElementById("comparisonSaveStatus");
+                saveStatus.textContent = "Saving successful analyses to history...";
+                for (const result of comparison.results) {
+                    if (!active()) return;
+                    try {
+                        await this.controller.saveAnalysis({
+                            ...result, applicationId,
+                            company: application?.company || "",
+                            position: application?.position || "",
+                            jobDescription: description
+                        });
+                        saved++;
+                    } catch (error) {
+                        console.error("Comparison save failed:", error);
+                        saveErrors++;
+                    }
+                }
+                if (!active()) return;
+                let refreshFailed = false;
+                try {
+                    const history = await this.controller.getAnalyses();
+                    if (!active()) return;
+                    this.analyses = history;
+                    this.renderAnalysisHistory();
+                } catch (error) {
+                    refreshFailed = true;
+                    console.error("History refresh failed:", error);
+                }
+                if (!active()) return;
+                const message = `${comparison.successfulAnalyses}/${comparison.totalSelected} analyzed; ${saved} saved.` +
+                    (saveErrors ? ` ${saveErrors} save(s) failed.` : "") +
+                    (refreshFailed ? " Refresh history manually." : "");
+                saveStatus.textContent = message;
+                analysisStatus.textContent = message;
+                analysisStatus.className = "small mt-3 " + (saveErrors || refreshFailed || comparison.failedAnalyses ? "text-warning" : "text-success");
+            } catch (error) {
+                if (active()) {
+                    analysisStatus.textContent = "Comparison failed: " + error.message;
+                    analysisStatus.className = "small mt-3 text-danger";
+                }
+            } finally {
+                if (version === this.requestVersion) {
+                    this.isAnalyzing = false;
+                    if (active()) {
+                        applicationSelect.disabled = false;
+                        jobDescription.disabled = false;
+                        compareButton.textContent = "Compare Resumes";
+                        updateAnalyzeButton();
+                    }
+                }
+            }
+        };
 
         // Enable Analyze when both inputs are ready
         const updateAnalyzeButton = () => {
@@ -454,6 +570,7 @@ export class AnalyzerView extends AbstractView {
                 jobDescription.value.trim().length > 0;
 
             analyzeButton.disabled = !ready;
+            updateComparison();
         };
 
         const clearStatus = () => {
@@ -467,7 +584,7 @@ export class AnalyzerView extends AbstractView {
             this.extractedResumeText = "";
             this.extractedResumeId = "";
 
-            previewText.textContent = "";
+            previewText.value = "";
             previewStatus.textContent = "";
 
             previewContainer.classList.add("d-none");
@@ -527,7 +644,7 @@ export class AnalyzerView extends AbstractView {
             previewStatus.className =
                 "small mb-3 text-muted";
 
-            previewText.textContent = "";
+            previewText.value = "";
             previewContainer.classList.add("d-none");
 
             updateAnalyzeButton();
@@ -550,7 +667,7 @@ export class AnalyzerView extends AbstractView {
                 this.extractedResumeText = extractedText;
                 this.extractedResumeId = resumeId;
 
-                previewText.textContent = extractedText;
+                previewText.value = extractedText;
                 previewContainer.classList.remove("d-none");
 
                 previewStatus.textContent =
@@ -621,6 +738,7 @@ export class AnalyzerView extends AbstractView {
             const version = ++this.requestVersion;
 
             this.isAnalyzing = true;
+            updateComparison();
 
             analyzeButton.disabled = true;
             analyzeButton.textContent = "Analyzing...";
@@ -834,6 +952,59 @@ export class AnalyzerView extends AbstractView {
         updateAnalyzeButton();
     }
 
+    // Render ranked comparisons using safe DOM text and Bootstrap.
+    displayComparisonResults(comparison, title) {
+        const modal = document.getElementById("comparisonResultsModal");
+        document.getElementById("comparisonSubtitle").textContent = title;
+        const summary = document.getElementById("comparisonSummary");
+        summary.textContent = `${comparison.successfulAnalyses} of ${comparison.totalSelected} resumes analyzed. ` +
+            (comparison.highestScore === null ? "No valid scores." : `Highest match: ${comparison.highestScore}%. Average: ${comparison.averageScore}%.`);
+        const results = document.getElementById("comparisonResults");
+        results.replaceChildren();
+        const make = (tag, cls, text) => {
+            const element = document.createElement(tag);
+            element.className = cls;
+            element.textContent = text;
+            return element;
+        };
+        for (const result of comparison.results) {
+            const column = make("div", "col-md-6 col-xl-4", "");
+            const card = make("div", "card h-100 " + (result.rank === 1 ? "border-success" : ""), "");
+            const body = make("div", "card-body text-break", "");
+            body.append(
+                make("p", "small text-muted mb-1", `Rank #${result.rank}` + (result.rank === 1 ? " — Highest successful match" : "")),
+                make("h6", "fw-bold", result.resumeName),
+                make("h2", "text-primary", `${result.matchScore}%`)
+            );
+            const meter = document.createElement("progress");
+            meter.max = 100;
+            meter.value = result.matchScore;
+            meter.className = "w-100 mb-3";
+            meter.setAttribute("aria-label", "Estimated match score");
+            body.appendChild(meter);
+            for (const [label, values] of [["Matching Skills", result.matchingSkills], ["Potential Skill Gaps", result.missingSkills], ["Improvement Suggestions", result.suggestions]]) {
+                const details = make("details", "mb-3", "");
+                details.open = label !== "Improvement Suggestions";
+                details.appendChild(make("summary", "fw-semibold", `${label} (${values.length})`));
+                const list = make("ul", "small mt-2 ps-3", "");
+                for (const value of values.length ? values : ["None identified."]) list.appendChild(make("li", "mb-1", String(value)));
+                details.appendChild(list);
+                body.appendChild(details);
+            }
+            const feedback = make("details", "mb-2", "");
+            feedback.append(make("summary", "fw-semibold", "Overall Feedback"), make("p", "small mt-2", result.overallFeedback || "No feedback returned."));
+            body.appendChild(feedback);
+            card.appendChild(body);
+            column.appendChild(card);
+            results.appendChild(column);
+        }
+        const errors = document.getElementById("comparisonErrors");
+        errors.replaceChildren();
+        for (const error of comparison.errors) errors.appendChild(make("div", "alert alert-warning text-break", `${error.resumeName}: ${error.message}`));
+        document.getElementById("comparisonSaveStatus").textContent = "";
+        bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+
     // Display results in centered popup
     displayAnalysisResults(
         analysis,
@@ -872,12 +1043,7 @@ export class AnalyzerView extends AbstractView {
         const scoreBar =
             document.getElementById("matchScoreBar");
 
-        scoreBar.style.width = `${score}%`;
-
-        scoreBar.setAttribute(
-            "aria-valuenow",
-            String(score)
-        );
+        scoreBar.value = score;
 
         // Safely display AI-generated list items
         const populateList = (elementId, items) => {
@@ -925,9 +1091,7 @@ export class AnalyzerView extends AbstractView {
         ).textContent = "";
 
         // Open popup over the existing page
-        if (!modal.open) {
-            modal.showModal();
-        }
+        bootstrap.Modal.getOrCreateInstance(modal).show();
     }
 
     // Display saved analyses
@@ -1111,15 +1275,20 @@ export class AnalyzerView extends AbstractView {
 
         this.isActive = false;
         this.requestVersion++;
+        // Both result popups use Bootstrap without fade transitions.
+        for (const id of ["analysisResultsModal", "comparisonResultsModal"]) {
+            const element = document.getElementById(id);
+            if (!element || typeof bootstrap === "undefined") continue;
+            const instance = bootstrap.Modal.getInstance(element);
+            if (instance) {
+                instance.hide();
+                instance.dispose();
+            }
+        }
 
         this.extractedResumeText = "";
         this.extractedResumeId = "";
 
-        const modal =
-            document.getElementById("analysisResultsModal");
 
-        if (modal?.open) {
-            modal.close();
-        }
     }
 }

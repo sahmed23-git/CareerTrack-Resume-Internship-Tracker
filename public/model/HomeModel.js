@@ -19,7 +19,151 @@ export class HomeModel {
         return await this.analysisModel.getAnalyses();
     }
 
-    // Calculate Dashboard statistics
+    // Format dates using the user's local timezone
+    formatLocalDate(date) {
+
+        const year = date.getFullYear();
+
+        const month = String(
+            date.getMonth() + 1
+        ).padStart(2, "0");
+
+        const day = String(
+            date.getDate()
+        ).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+    }
+
+    // Calculate application status distribution
+    getStatusDistribution(applications) {
+
+        const statuses = [
+            "Saved",
+            "Applied",
+            "Interview",
+            "Offer",
+            "Rejected"
+        ];
+
+        return statuses.map(status => ({
+            status: status,
+
+            count: applications.filter(
+                app => app.status === status
+            ).length
+        }));
+    }
+
+    // Calculate application activity for the last four weeks
+    getWeeklyActivity(applications) {
+
+        const weeklyActivity = [];
+        const today = new Date();
+
+        today.setHours(0, 0, 0, 0);
+
+        for (let week = 3; week >= 0; week--) {
+
+            const startDate = new Date(today);
+            const endDate = new Date(today);
+
+            startDate.setDate(
+                today.getDate() - (week * 7 + 6)
+            );
+
+            endDate.setDate(
+                today.getDate() - (week * 7)
+            );
+
+            const start = this.formatLocalDate(startDate);
+            const end = this.formatLocalDate(endDate);
+
+            // Count applications based on application date
+            const count = applications.filter(app =>
+
+                app.applicationDate &&
+                app.applicationDate >= start &&
+                app.applicationDate <= end
+
+            ).length;
+
+            const label = startDate.toLocaleDateString(
+                "en-US",
+                {
+                    month: "short",
+                    day: "numeric"
+                }
+            );
+
+            weeklyActivity.push({
+                label: label,
+                startDate: start,
+                endDate: end,
+                count: count
+            });
+        }
+
+        return weeklyActivity;
+    }
+
+    // Validate AI match scores
+    isValidMatchScore(score) {
+
+        return (
+            typeof score === "number" &&
+            Number.isFinite(score) &&
+            score >= 0 &&
+            score <= 100
+        );
+    }
+
+    // Calculate AI match score history
+    getMatchHistory(analyses) {
+
+        // AnalysisModel retrieves newest analyses first
+        const recent = analyses
+
+            .filter(analysis =>
+                this.isValidMatchScore(
+                    analysis.matchScore
+                )
+            )
+
+            .slice(0, 10)
+
+            // Display oldest to newest
+            .reverse();
+
+        return recent.map((analysis, index) => {
+
+            const date =
+                analysis.createdAt?.toDate?.();
+
+            return {
+                label: `Analysis ${index + 1}`,
+
+                score: analysis.matchScore,
+
+                company:
+                    analysis.company ||
+                    "Custom Job Description",
+
+                position:
+                    analysis.position || "",
+
+                resumeName:
+                    analysis.resumeName ||
+                    "Unnamed Resume",
+
+                date: date
+                    ? date.toLocaleDateString()
+                    : "Unknown Date"
+            };
+        });
+    }
+
+    // Calculate all Dashboard statistics
     async getDashboardStats() {
 
         // Load application and analysis data simultaneously
@@ -28,8 +172,15 @@ export class HomeModel {
             this.getAnalyses()
         ]);
 
-        // Application statistics
+        // =========================================
+        // APPLICATION STATISTICS
+        // =========================================
+
         const totalApplications = applications.length;
+
+        const saved = applications.filter(
+            app => app.status === "Saved"
+        ).length;
 
         const applied = applications.filter(
             app => app.status === "Applied"
@@ -43,57 +194,157 @@ export class HomeModel {
             app => app.status === "Offer"
         ).length;
 
-        // Upcoming application deadlines
-        const today = new Date().toISOString().split("T")[0];
+        const rejected = applications.filter(
+            app => app.status === "Rejected"
+        ).length;
 
+        // Applications that have progressed beyond Saved
+        const submittedApplications =
+            applied + interviews + offers + rejected;
+
+        // Current interview percentage
+        const interviewRate =
+            submittedApplications > 0
+
+                ? Math.round(
+                    (interviews / submittedApplications) * 100
+                )
+
+                : 0;
+
+        // Current offer percentage
+        const offerRate =
+            submittedApplications > 0
+
+                ? Math.round(
+                    (offers / submittedApplications) * 100
+                )
+
+                : 0;
+
+        // =========================================
+        // APPLICATION DEADLINES
+        // =========================================
+
+        const today = this.formatLocalDate(
+            new Date()
+        );
+
+        // Upcoming application deadlines
         const upcomingDeadlines = applications.filter(
-            app => app.deadline &&
-                   app.deadline >= today &&
-                   app.status !== "Rejected" &&
-                   app.status !== "Offer"
+            app =>
+                app.deadline &&
+                app.deadline >= today &&
+                app.status !== "Rejected" &&
+                app.status !== "Offer"
         );
 
         upcomingDeadlines.sort(
-            (a, b) => a.deadline.localeCompare(b.deadline)
+            (a, b) =>
+                a.deadline.localeCompare(b.deadline)
         );
 
-        // NEW: AI Analysis statistics
+        // Overdue applications that have not been submitted
+        const overdueDeadlines = applications.filter(
+            app =>
+                app.deadline &&
+                app.deadline < today &&
+                app.status === "Saved"
+        );
+
+        overdueDeadlines.sort(
+            (a, b) =>
+                a.deadline.localeCompare(b.deadline)
+        );
+
+        // =========================================
+        // APPLICATION CHART DATA
+        // =========================================
+
+        const statusDistribution =
+            this.getStatusDistribution(applications);
+
+        const weeklyActivity =
+            this.getWeeklyActivity(applications);
+
+        // =========================================
+        // AI ANALYSIS STATISTICS
+        // =========================================
+
         const totalAnalyses = analyses.length;
 
         // Only include valid numerical match scores
         const validScores = analyses
+
             .map(analysis => analysis.matchScore)
+
             .filter(score =>
-                typeof score === "number" &&
-                Number.isFinite(score) &&
-                score >= 0 &&
-                score <= 100
+                this.isValidMatchScore(score)
             );
 
+        // Average AI match score
         const averageMatch = validScores.length > 0
+
             ? Math.round(
                 validScores.reduce(
                     (sum, score) => sum + score,
                     0
                 ) / validScores.length
             )
+
             : null;
 
-        // AnalysisModel already sorts by createdAt descending
+        // Highest AI match score
+        const highestMatch = validScores.length > 0
+
+            ? validScores.reduce(
+                (highest, score) =>
+                    Math.max(highest, score),
+                0
+            )
+
+            : null;
+
+        // Three most recent saved analyses
         const recentAnalyses = analyses.slice(0, 3);
 
+        // Last 10 valid AI match scores
+        const matchHistory =
+            this.getMatchHistory(analyses);
+
+        // =========================================
+        // RETURN DASHBOARD DATA
+        // =========================================
+
         return {
-            // Existing application statistics
+
+            // Application statistics
             totalApplications,
+            saved,
             applied,
             interviews,
             offers,
-            upcomingDeadlines,
+            rejected,
+            submittedApplications,
 
-            // NEW: AI statistics
+            // Application insights
+            interviewRate,
+            offerRate,
+
+            // Deadline information
+            upcomingDeadlines,
+            overdueDeadlines,
+
+            // Application chart data
+            statusDistribution,
+            weeklyActivity,
+
+            // AI statistics
             totalAnalyses,
             averageMatch,
-            recentAnalyses
+            highestMatch,
+            recentAnalyses,
+            matchHistory
         };
     }
 
