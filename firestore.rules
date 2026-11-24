@@ -1,0 +1,56 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Existing Tic-Tac-Toe Rules
+    match /tictactoe_game/{doc} {
+      allow create: if request.auth != null;
+
+      allow read: if request.auth != null &&
+                  request.auth.token.email == resource.data.email;
+
+      allow update, delete: if false;
+    }
+
+    // Existing Message Form Rules
+    match /message_form/{doc} {
+      allow create, read: if request.auth != null;
+
+      allow update, delete: if request.auth != null &&
+                            request.auth.token.email == resource.data.email;
+    }
+
+    // Existing PhotoNote Rules
+    match /photonotes/{doc} {
+      allow create: if request.auth != null;
+
+      allow read, update, delete: if request.auth != null &&
+                                  (request.auth.uid == resource.data.uid ||
+                                   request.auth.token.email in resource.data.sharedWith);
+
+      allow update, delete: if request.auth != null &&
+                            request.auth.uid == resource.data.uid;
+    }
+
+    // CareerTrack - Applications
+    match /users/{userId}/applications/{applicationId} {
+      allow read, write: if request.auth != null &&
+                         request.auth.uid == userId;
+    }
+
+    // CareerTrack - Resume Metadata
+    match /users/{userId}/resumes/{resumeId} {
+      allow read, write: if request.auth != null &&
+                         request.auth.uid == userId;
+    }
+
+    // NEW: CareerTrack - AI Resume Analysis History
+    match /users/{userId}/analyses/{analysisId} {
+      allow read, create, update, delete: if request.auth != null &&
+                                         request.auth.uid == userId;
+    }
+
+  }
+}

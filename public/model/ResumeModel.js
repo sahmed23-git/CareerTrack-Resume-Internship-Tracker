@@ -23,50 +23,91 @@ export class ResumeModel {
     // Upload a PDF resume to Firebase Cloud Storage
     async uploadResume(file) {
 
-        // Check if the user is logged in
         if (!currentUser) {
             throw new Error("User is not logged in");
         }
 
-        // Check that a file was selected
+        const userId = currentUser.uid;
+
         if (!file) {
             throw new Error("Please select a file");
         }
 
-        // Only allow PDF files
         if (file.type !== "application/pdf") {
             throw new Error("Only PDF files are allowed");
         }
 
-        // Maximum file size: under 10 MB
         if (file.size >= 10 * 1024 * 1024) {
             throw new Error("File must be smaller than 10 MB");
         }
 
-        // Generate a unique filename
         const fileName = `${crypto.randomUUID()}.pdf`;
 
-        // Create a reference to the user's resume folder
         const storageRef = ref(
             storage,
-            `resumes/${currentUser.uid}/${fileName}`
+            `resumes/${userId}/${fileName}`
         );
 
-        // Upload the PDF to Firebase Cloud Storage
         await uploadBytes(storageRef, file, {
             contentType: "application/pdf"
         });
 
-        // Retrieve the download URL
-        const downloadURL = await getDownloadURL(storageRef);
+        try {
 
-        // Return resume information
-        return {
-            name: file.name,
-            storagePath: storageRef.fullPath,
-            fileURL: downloadURL,
-            uploadDate: new Date().toISOString()
-        };
+            const downloadURL = await getDownloadURL(storageRef);
+
+            if (currentUser?.uid !== userId) {
+                throw new Error("Authentication changed during upload.");
+            }
+
+            return {
+                name: file.name,
+                storagePath: storageRef.fullPath,
+                fileURL: downloadURL,
+                uploadDate: new Date().toISOString()
+            };
+
+        } catch (error) {
+
+            // Attempt to remove the uploaded file
+            await this.cleanupUploadedResume(storageRef.fullPath);
+
+            throw error;
+        }
+    }
+
+    // Remove an uploaded PDF when an operation fails
+    async cleanupUploadedResume(storagePath) {
+
+        if (!currentUser) {
+            return false;
+        }
+
+        const expectedPrefix = `resumes/${currentUser.uid}/`;
+
+        if (
+            typeof storagePath !== "string" ||
+            !storagePath.startsWith(expectedPrefix)
+        ) {
+            return false;
+        }
+
+        try {
+
+            await deleteObject(ref(storage, storagePath));
+
+            return true;
+
+        } catch (error) {
+
+            if (error.code === "storage/object-not-found") {
+                return true;
+            }
+
+            console.error("Resume cleanup failed:", error);
+
+            return false;
+        }
     }
 
     // Save resume metadata to Cloud Firestore
@@ -76,58 +117,79 @@ export class ResumeModel {
             throw new Error("User is not logged in");
         }
 
+        const userId = currentUser.uid;
+
+        if (
+            typeof resumeData.storagePath !== "string" ||
+            !resumeData.storagePath.startsWith(`resumes/${userId}/`)
+        ) {
+            throw new Error("Invalid resume storage path");
+        }
+
         const resumesRef = collection(
             db,
             "users",
-            currentUser.uid,
+            userId,
             "resumes"
         );
 
-        const docRef = await addDoc(resumesRef, resumeData);
+        const docRef = await addDoc(
+            resumesRef,
+            resumeData
+        );
 
         return docRef.id;
     }
 
-    // Retrieve all resumes belonging to the logged-in user
+    // Retrieve resumes belonging to the logged-in user
     async getResumes() {
 
         if (!currentUser) {
             throw new Error("User is not logged in");
         }
 
+        const userId = currentUser.uid;
+
         const resumesRef = collection(
             db,
             "users",
-            currentUser.uid,
+            userId,
             "resumes"
         );
 
         const snapshot = await getDocs(resumesRef);
 
-        return snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
+        return snapshot.docs.map(document => ({
+            ...document.data(),
+            id: document.id
         }));
     }
 
-    // Delete a resume from Cloud Storage and Firestore
+    // Delete a resume from Storage and Firestore
     async deleteResume(resumeId) {
 
-        // Check if the user is logged in
         if (!currentUser) {
             throw new Error("User is not logged in");
         }
 
-        // Reference the resume document in Firestore
+        const userId = currentUser.uid;
+
+        if (
+            typeof resumeId !== "string" ||
+            !resumeId.trim() ||
+            resumeId.includes("/")
+        ) {
+            throw new Error("Invalid resume ID");
+        }
+
         const resumeDocRef = doc(
             db,
             "users",
-            currentUser.uid,
+            userId,
             "resumes",
             resumeId
         );
 
-        // Retrieve resume information
         const snapshot = await getDoc(resumeDocRef);
 
         if (!snapshot.exists()) {
@@ -136,8 +198,7 @@ export class ResumeModel {
 
         const resumeData = snapshot.data();
 
-        // Verify that the PDF belongs to the user's folder
-        const expectedPrefix = `resumes/${currentUser.uid}/`;
+        const expectedPrefix = `resumes/${userId}/`;
 
         if (
             typeof resumeData.storagePath !== "string" ||
@@ -146,16 +207,32 @@ export class ResumeModel {
             throw new Error("Invalid resume storage path");
         }
 
-        // Reference the PDF stored in Firebase Cloud Storage
+        if (currentUser?.uid !== userId) {
+            throw new Error("Authentication changed during deletion.");
+        }
+
         const storageRef = ref(
             storage,
             resumeData.storagePath
         );
 
-        // Delete the PDF from Cloud Storage
-        await deleteObject(storageRef);
+        try {
 
-        // Delete the resume metadata from Firestore
+            await deleteObject(storageRef);
+
+        } catch (error) {
+
+            // Allow metadata cleanup if the PDF is already missing
+            if (error.code !== "storage/object-not-found") {
+                throw error;
+            }
+        }
+
+        if (currentUser?.uid !== userId) {
+            throw new Error("Authentication changed during deletion.");
+        }
+
+        // Remove the Firestore metadata
         await deleteDoc(resumeDocRef);
     }
 }

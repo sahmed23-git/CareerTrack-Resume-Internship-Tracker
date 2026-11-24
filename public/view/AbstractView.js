@@ -1,48 +1,108 @@
+
 import { currentUser } from "../controller/firebase_auth.js";
 
-// common super class for all view classes
+// Common superclass for all view classes
 export class AbstractView {
 
     parentElement = document.getElementById("spaRoot");
 
+    viewActive = false;
+
+    renderVersion = 0;
+
     constructor() {
+
         if (new.target === AbstractView) {
-            throw new TypeError("Cannot instantiate AbstractView directly");
+
+            throw new TypeError(
+                "Cannot instantiate AbstractView directly"
+            );
         }
     }
 
-    // called when the view is mounted to the DOM
-    // fetch initial data from resources (e.g. DB, API, etc.) update the model
-    async onMount() {
-        throw new Error("onMount method must be implemented");
+    // Activate the View
+    activate() {
+
+        this.viewActive = true;
     }
 
-    // to update the view to reflect the updated model
+    // Deactivate the View and invalidate pending renders
+    deactivate() {
+
+        this.viewActive = false;
+
+        this.renderVersion++;
+    }
+
+    // Called when the View is mounted
+    async onMount() {
+
+        throw new Error(
+            "onMount method must be implemented"
+        );
+    }
+
+    // Update the View to reflect the updated Model
     async render() {
-        if (!currentUser) {
-            this.parentElement.innerHTML = '<h>Access Denied</h1>';
+
+        // Do not render an inactive View
+        if (!this.viewActive) {
             return;
         }
-        this.parentElement.innerHTML = '';
-        // update view to the updated model
+
+        if (!currentUser) {
+
+            this.parentElement.innerHTML =
+                "<h1>Access Denied</h1>";
+
+            return;
+        }
+
+        // Capture the current authenticated user
+        const userId = currentUser.uid;
+
+        // Identify the current render request
+        const version = ++this.renderVersion;
+
+        // Retrieve updated View elements
         const elements = await this.updateView();
-        // render the update view
-        this.parentElement.append(elements);
-        // add event listners
+
+        // Prevent outdated or unauthorized rendering
+        if (
+            !this.viewActive ||
+            version !== this.renderVersion ||
+            !currentUser ||
+            currentUser.uid !== userId
+        ) {
+            return;
+        }
+
+        // Replace SPA content only after validation
+        this.parentElement.replaceChildren(elements);
+
+        // Attach event listeners
         this.attachEvents();
     }
 
     async updateView() {
-        throw new Error("updateView method must be implemented");
+
+        throw new Error(
+            "updateView method must be implemented"
+        );
     }
 
     attachEvents() {
-        throw new Error("attachEvents method must be implemented");
+
+        throw new Error(
+            "attachEvents method must be implemented"
+        );
     }
 
-    // called when the view is unmounted from the DOM
+    // Called when the View is unmounted
     async onLeave() {
-        throw new Error("onLeave method must be implemented");
-    }
 
+        throw new Error(
+            "onLeave method must be implemented"
+        );
+    }
 }

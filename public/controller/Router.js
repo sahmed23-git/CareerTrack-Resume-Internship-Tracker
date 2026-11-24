@@ -11,18 +11,42 @@ export class Router {
         this.routes = routes;
 
         window.onpopstate = () => {
-            this.#loadRoute(window.location.pathname);
+            this.#loadRoute(window.location.pathname)
+                .catch(error => {
+                    console.error("Navigation failed:", error);
+                });
         };
     }
 
     async navigate(path) {
-        window.history.pushState(null, null, path);
+
+        // Avoid duplicate browser history entries
+        if (window.location.pathname !== path) {
+            window.history.pushState(null, null, path);
+        }
+
         await this.#loadRoute(path);
+    }
+
+    // Cancel outstanding navigation and deactivate the View
+    async clearCurrentView() {
+
+        this.navigationId++;
+
+        const previousView = this.currentView;
+
+        this.currentView = null;
+
+        if (previousView) {
+
+            previousView.deactivate();
+
+            await previousView.onLeave();
+        }
     }
 
     async #loadRoute(path) {
 
-        // Identify this navigation request
         const navigationId = ++this.navigationId;
 
         let matchedRoute = this.routes.find(
@@ -30,32 +54,49 @@ export class Router {
         );
 
         if (!matchedRoute) {
+
             console.error("Route not found for path", path);
+
             matchedRoute = this.routes[0];
-            window.history.replaceState(null, null, matchedRoute.path);
+
+            window.history.replaceState(
+                null,
+                null,
+                matchedRoute.path
+            );
         }
 
-        const controller = new matchedRoute.controller();
-        const view = new matchedRoute.view(controller);
+        const previousView = this.currentView;
 
-        controller.setView(view);
+        this.currentView = null;
 
-        // Leave the previous view
-        if (this.currentView) {
-            await this.currentView.onLeave();
+        // Deactivate the previous View
+        if (previousView) {
+
+            previousView.deactivate();
+
+            await previousView.onLeave();
         }
 
-        // Stop if another navigation started
+        // Stop outdated navigation requests
         if (navigationId !== this.navigationId) {
             return;
         }
 
+        const controller = new matchedRoute.controller();
+
+        const view = new matchedRoute.view(controller);
+
+        controller.setView(view);
+
         this.currentView = view;
+
+        view.activate();
 
         await view.onMount();
 
-        // Stop outdated navigation requests
         if (navigationId !== this.navigationId) {
+            view.deactivate();
             return;
         }
 

@@ -1,7 +1,8 @@
+
 import { ProfileModel } from "../model/ProfileModel.js";
 
 export class ProfileController {
-    // instance variables
+
     model = null;
     view = null;
 
@@ -11,5 +12,10 @@ export class ProfileController {
 
     setView(view) {
         this.view = view;
+    }
+
+    // Retrieve profile information from the Model
+    getProfile() {
+        return this.model.getProfile();
     }
 }

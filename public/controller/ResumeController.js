@@ -16,53 +16,98 @@ export class ResumeController {
         this.view = view;
     }
 
-    // Upload resume and save its information
+    // Upload resume and save its metadata
     async onUploadResume(file) {
-        try {
-            // Upload PDF to Firebase Cloud Storage
-            const resumeData = await this.model.uploadResume(file);
 
-            // Save resume metadata to Cloud Firestore
+        let resumeData = null;
+
+        try {
+
+            resumeData = await this.model.uploadResume(file);
+
             await this.model.saveResumeMetadata(resumeData);
 
-            // Refresh the Resume Manager
-            await this.view.render();
-
-            return true;
-
         } catch (error) {
+
             console.error("Error uploading resume:", error);
+
+            // Attempt cleanup if metadata saving failed
+            if (resumeData?.storagePath) {
+
+                const cleaned =
+                    await this.model.cleanupUploadedResume(
+                        resumeData.storagePath
+                    );
+
+                if (!cleaned) {
+                    console.warn(
+                        "Could not confirm uploaded file cleanup."
+                    );
+                }
+            }
+
             alert("Failed to upload resume: " + error.message);
+
             return false;
         }
+
+        // Refresh separately from the upload operation
+        try {
+
+            await this.view.render();
+
+        } catch (error) {
+
+            console.error("Error refreshing Resume Manager:", error);
+
+            alert("Resume uploaded. Refresh the page to view it.");
+        }
+
+        return true;
     }
 
-    // Retrieve resumes from Firestore
+    // Retrieve resumes
     async getResumes() {
+
         try {
+
             return await this.model.getResumes();
 
         } catch (error) {
+
             console.error("Error retrieving resumes:", error);
+
             throw error;
         }
     }
 
-    // Delete resume from Cloud Storage and Firestore
+    // Delete resume from Storage and Firestore
     async onDeleteResume(resumeId) {
+
         try {
-            // Call the Model to delete the resume
+
             await this.model.deleteResume(resumeId);
 
-            // Refresh the Resume Manager
-            await this.view.render();
-
-            return true;
-
         } catch (error) {
+
             console.error("Error deleting resume:", error);
+
             alert("Failed to delete resume: " + error.message);
+
             return false;
         }
+
+        try {
+
+            await this.view.render();
+
+        } catch (error) {
+
+            console.error("Error refreshing Resume Manager:", error);
+
+            alert("Resume deleted. Refresh the page to update the list.");
+        }
+
+        return true;
     }
 }

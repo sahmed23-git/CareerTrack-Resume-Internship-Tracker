@@ -689,9 +689,7 @@ export class ApplicationView extends AbstractView {
             heading.textContent = label;
 
             const content = document.createElement("div");
-            content.className = "mt-1";
-            content.style.whiteSpace = "pre-wrap";
-            content.style.overflowWrap = "anywhere";
+            content.className = "mt-1 text-break";
             content.textContent = value || "N/A";
 
             section.appendChild(heading);
@@ -731,7 +729,7 @@ export class ApplicationView extends AbstractView {
                     link.target = "_blank";
                     link.rel = "noopener noreferrer";
                     link.textContent = app.jobUrl;
-                    link.style.overflowWrap = "anywhere";
+                    link.classList.add("text-break");
 
                     urlContent.appendChild(link);
 

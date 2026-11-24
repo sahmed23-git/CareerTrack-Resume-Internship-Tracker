@@ -1,0 +1,30 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Existing PhotoNote Storage Rules
+    match /image_folder/{uid}/{imageName} {
+
+      allow create: if request.auth != null;
+
+      allow read, delete: if request.auth != null &&
+                          request.auth.uid == uid;
+    }
+
+    // CareerTrack - Resume Storage Rules
+    match /resumes/{userId}/{fileName} {
+
+      // Only the owner can upload PDF resumes
+      allow create: if request.auth != null &&
+                    request.auth.uid == userId &&
+                    request.resource.contentType == 'application/pdf' &&
+                    request.resource.size < 10 * 1024 * 1024;
+
+      // Only the owner can view or delete resumes
+      allow read, delete: if request.auth != null &&
+                          request.auth.uid == userId;
+    }
+  }
+}
